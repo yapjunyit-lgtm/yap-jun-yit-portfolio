@@ -1,153 +1,88 @@
-import { useState, useCallback, useRef } from 'react'
+import { useState } from 'react'
 import { projects } from '../data/projects'
+import { projectHref } from '../lib/projectRoute'
 import ProjectCard from './ProjectCard'
-import ProjectModal from './ProjectModal'
+import Arrow from './Arrow'
 import styles from './Projects.module.css'
 
-function smoothScrollTo(track, targetLeft, duration = 700) {
-  const start = track.scrollLeft
-  const startTime = performance.now()
+const groups = ['Internship', 'Other work', 'All work']
 
-  function animate(now) {
-    const elapsed = now - startTime
-    const progress = Math.min(elapsed / duration, 1)
-    const eased = 1 - Math.pow(1 - progress, 3)
-    track.scrollLeft = start + (targetLeft - start) * eased
-    if (progress < 1) {
-      requestAnimationFrame(animate)
-    }
-  }
-
-  requestAnimationFrame(animate)
+const groupLead = {
+  Internship: 'Five internship builds across multi-tenant business operations, applied AI, and computer vision.',
+  'Other work': 'AutoBot CRM case study plus a compact archive of twelve earlier academic and exploratory builds.',
+  'All work': 'Six full-stack and AI case studies followed by twelve earlier illustrative builds in the archive.',
 }
 
 export default function Projects() {
-  const total = projects.length
-  const trackRef = useRef(null)
-  const scrollRaf = useRef(null)
-  const [active, setActive] = useState(0)
-  const [selectedProject, setSelectedProject] = useState(null)
-
-  const getCardCenter = useCallback((index) => {
-    const track = trackRef.current
-    if (!track) return 0
-    const card = track.children[index]
-    if (!card) return 0
-    return card.offsetLeft + card.offsetWidth / 2 - track.offsetWidth / 2
-  }, [])
-
-  const scrollToCard = useCallback((index) => {
-    const track = trackRef.current
-    if (!track) return
-    const target = getCardCenter(index)
-    smoothScrollTo(track, target, 700)
-  }, [getCardCenter])
-
-  const next = useCallback(() => {
-    setActive((prev) => {
-      const nextIdx = (prev + 1) % total
-      scrollToCard(nextIdx)
-      return nextIdx
-    })
-  }, [total, scrollToCard])
-
-  const prev = useCallback(() => {
-    setActive((prev) => {
-      const prevIdx = (prev - 1 + total) % total
-      scrollToCard(prevIdx)
-      return prevIdx
-    })
-  }, [total, scrollToCard])
-
-  const handleScroll = useCallback(() => {
-    if (scrollRaf.current) return
-    scrollRaf.current = requestAnimationFrame(() => {
-      scrollRaf.current = null
-      const track = trackRef.current
-      if (!track) return
-      const center = track.scrollLeft + track.offsetWidth / 2
-      let closest = 0
-      let closestDist = Infinity
-      for (let i = 0; i < track.children.length; i++) {
-        const card = track.children[i]
-        const cardCenter = card.offsetLeft + card.offsetWidth / 2
-        const dist = Math.abs(center - cardCenter)
-        if (dist < closestDist) {
-          closestDist = dist
-          closest = i
-        }
-      }
-      if (closest !== active) setActive(closest)
-    })
-  }, [active])
-
-  // Modal handlers
-  const handleSelect = useCallback((project) => {
-    setSelectedProject(project)
-  }, [])
-
-  const handleClose = useCallback(() => {
-    setSelectedProject(null)
-  }, [])
-
-  const handleNavigate = useCallback((index) => {
-    setSelectedProject(projects[index])
-    setActive(index)
-    scrollToCard(index)
-  }, [scrollToCard])
+  const [filter, setFilter] = useState('Internship')
+  const shown = projects.filter(project => filter === 'All work' || project.experience === filter)
+  const featuredCards = shown.filter(project => !project.archive)
+  const archiveItems = shown.filter(project => project.archive)
 
   return (
-    <section id="projects" className={styles.section}>
+    <section id="projects" className={styles.section} aria-labelledby="work-heading">
       <div className="container">
-        <p className="section-label">[SECTION_02]</p>
-        <h2 className="section-heading">Featured Projects</h2>
+        <div className={styles.header}>
+          <h2 id="work-heading">Selected work</h2>
+          <p>{groupLead[filter]}</p>
+        </div>
+        <div className={styles.toolbar}>
+          <div className={styles.filters} role="group" aria-label="Project collection">
+            {groups.map(name => (
+              <button
+                key={name}
+                aria-pressed={filter === name}
+                className={filter === name ? styles.active : ''}
+                onClick={() => setFilter(name)}
+              >
+                {name}
+                <span>{name === 'All work' ? projects.length : projects.filter(project => project.experience === name).length}</span>
+              </button>
+            ))}
+          </div>
+          <span className={styles.count} role="status">{shown.length} projects</span>
+        </div>
 
-        <p className={styles.hint}>Click a project to learn more</p>
-
-        <div className={styles.carousel}>
-          <button onClick={prev} className={styles.arrow} aria-label="Previous">
-            ←
-          </button>
-
-          <div className={styles.track} ref={trackRef} onScroll={handleScroll}>
-            {projects.map((project, idx) => (
+        {featuredCards.length > 0 && (
+          <div className={styles.grid} id="project-gallery">
+            {featuredCards.map(project => (
               <ProjectCard
                 key={project.id}
                 project={project}
-                isActive={idx === active}
-                onSelect={handleSelect}
+                featured={
+                  (filter === 'Internship' && project.slug === 'ai-architect') ||
+                  (filter === 'Other work' && project.slug === 'autobot-crm')
+                }
               />
             ))}
           </div>
+        )}
 
-          <button onClick={next} className={styles.arrow} aria-label="Next">
-            →
-          </button>
-        </div>
-
-        <div className={styles.dots}>
-          {projects.map((_, i) => (
-            <button
-              key={i}
-              onClick={() => {
-                setActive(i)
-                scrollToCard(i)
-              }}
-              className={`${styles.dot} ${i === active ? styles.dotActive : ''}`}
-              aria-label={`Project ${i + 1}`}
-            />
-          ))}
-        </div>
+        {archiveItems.length > 0 && (
+          <div className={styles.archive} aria-labelledby="archive-heading">
+            <div className={styles.archiveHeader}>
+              <h3 id="archive-heading">Earlier builds &amp; experiments</h3>
+              <p>Twelve university and personal prototypes with interactive video demonstrations.</p>
+            </div>
+            <ul className={styles.archiveList}>
+              {archiveItems.map((project, index) => (
+                <li key={project.id}>
+                  <a href={projectHref(project)} className={styles.archiveRow}>
+                    <span className={styles.archiveNum}>{String(index + 1).padStart(2, '0')}</span>
+                    <span className={styles.archiveMain}>
+                      <strong>{project.title}</strong>
+                      <span>{project.summary}</span>
+                    </span>
+                    <span className={styles.archiveCategory}>{project.category}</span>
+                    <span className={styles.archiveStack}>{project.tags.slice(0, 3).join(' · ')}</span>
+                    <span className={styles.archiveAction}>Demo <Arrow /></span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
-
-      {selectedProject && (
-        <ProjectModal
-          project={selectedProject}
-          projects={projects}
-          onClose={handleClose}
-          onNavigate={handleNavigate}
-        />
-      )}
     </section>
   )
 }

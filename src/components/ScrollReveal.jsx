@@ -1,38 +1,17 @@
-import { useRef, useEffect, useState } from 'react'
+import { useRef, useEffect } from 'react'
 
-export default function ScrollReveal({ children, delay = 0, className }) {
+export default function ScrollReveal({ children, delay = 0, className = '' }) {
   const ref = useRef(null)
-  const [visible, setVisible] = useState(false)
-
   useEffect(() => {
-    const el = ref.current
-    if (!el) return
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setVisible(true)
-          observer.unobserve(el)
-        }
-      },
-      { rootMargin: '-80px', threshold: 0 }
-    )
-
-    observer.observe(el)
+    const element = ref.current
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        element.classList.add('is-visible')
+        observer.unobserve(element)
+      }
+    }, { threshold: .06 })
+    observer.observe(element)
     return () => observer.disconnect()
   }, [])
-
-  return (
-    <div
-      ref={ref}
-      className={className}
-      style={{
-        opacity: visible ? 1 : 0,
-        transform: visible ? 'translateY(0)' : 'translateY(40px)',
-        transition: `opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1) ${delay}s, transform 0.6s cubic-bezier(0.16, 1, 0.3, 1) ${delay}s`,
-      }}
-    >
-      {children}
-    </div>
-  )
+  return <div ref={ref} className={`reveal ${className}`} style={{ transitionDelay: `${delay}s` }}>{children}</div>
 }

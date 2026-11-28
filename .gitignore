@@ -25,4 +25,11 @@ dist-ssr
 
 # Large media files
 public/backgroud.mp4
+public/background.mp4
 public/profile-original.jpg
+
+# Local tooling & internal audit notes
+.impeccable/
+.code-review-graph/
+docs/project-sources.md
+PRODUCT.md

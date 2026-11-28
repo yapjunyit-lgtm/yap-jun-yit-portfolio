@@ -1,178 +1,160 @@
-import { useEffect, useCallback, useRef, useState } from 'react'
-import styles from './ProjectModal.module.css'
+import { useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
+import { useMotion } from '../hooks/useMotion'
 import { isVideo } from '../lib/media'
+import ArchitectureDiagram from './ArchitectureDiagram'
+import Arrow from './Arrow'
+import styles from './ProjectModal.module.css'
 
 export default function ProjectModal({ project, projects, onClose, onNavigate }) {
-  const overlayRef = useRef(null)
-  const closeBtnRef = useRef(null)
-  const previousFocusRef = useRef(null)
-  const [closing, setClosing] = useState(false)
-  const currentIndex = projects.findIndex((p) => p.id === project.id)
-  const hasPrev = currentIndex > 0
-  const hasNext = currentIndex < projects.length - 1
+  const dialogRef = useRef(null)
+  const videoRef = useRef(null)
+  const { enabled } = useMotion()
+  const currentIndex = projects.findIndex(item => item.id === project.id)
+  const navigate = direction => onNavigate((currentIndex + direction + projects.length) % projects.length)
 
-  const close = useCallback(() => {
-    setClosing(true)
-    setTimeout(() => {
-      if (onClose) onClose()
-    }, 250)
-  }, [onClose])
-
-  const goTo = useCallback((index) => {
-    if (onNavigate) onNavigate(index)
-  }, [onNavigate])
-
-  const prev = useCallback(() => {
-    if (hasPrev) goTo(currentIndex - 1)
-    else goTo(projects.length - 1) // wrap to last
-  }, [hasPrev, currentIndex, goTo, projects.length])
-
-  const next = useCallback(() => {
-    if (hasNext) goTo(currentIndex + 1)
-    else goTo(0) // wrap to first
-  }, [hasNext, currentIndex, goTo])
-
-  // Keyboard navigation
   useEffect(() => {
-    const handleKey = (e) => {
-      switch (e.key) {
-        case 'Escape':
-          close()
-          break
-        case 'ArrowLeft':
-          prev()
-          break
-        case 'ArrowRight':
-          next()
-          break
-      }
-    }
-    window.addEventListener('keydown', handleKey)
-    return () => window.removeEventListener('keydown', handleKey)
-  }, [close, prev, next])
-
-  // Lock body scroll + focus management
-  useEffect(() => {
-    previousFocusRef.current = document.activeElement
-    const prevOverflow = document.body.style.overflow
-    closeBtnRef.current?.focus()
+    const dialog = dialogRef.current
+    const previousFocus = document.activeElement
+    const overflow = document.body.style.overflow
+    dialog.showModal()
     document.body.style.overflow = 'hidden'
-    return () => {
-      document.body.style.overflow = prevOverflow
-      previousFocusRef.current?.focus()
-    }
+    return () => { dialog.close(); document.body.style.overflow = overflow; previousFocus?.focus() }
   }, [])
 
-  const handleOverlayClick = (e) => {
-    if (e.target === overlayRef.current) close()
-  }
+  useEffect(() => {
+    dialogRef.current.scrollTop = 0
+    const previousTitle = document.title
+    document.title = `${project.title} — Project | Yap Jun Yit`
+    return () => { document.title = previousTitle }
+  }, [project.id, project.title])
 
-  const hasMedia = Boolean(project.image)
-  const displayText = project.longDescription || project.description
+  useEffect(() => { if (!enabled) videoRef.current?.pause() }, [enabled])
 
-  return (
-    <div
-      className={`${styles.overlay} ${closing ? styles.overlayClosing : ''}`}
-      ref={overlayRef}
-      onClick={handleOverlayClick}
-      role="dialog"
-      aria-modal="true"
-      aria-label={project.title}
+  return createPortal(
+    <dialog
+      ref={dialogRef}
+      className={styles.modal}
+      aria-labelledby="project-title"
+      onCancel={event => { event.preventDefault(); onClose() }}
+      onKeyDown={event => {
+        if (event.target.tagName === 'VIDEO') return
+        if (event.key === 'ArrowLeft') { event.preventDefault(); navigate(-1) }
+        if (event.key === 'ArrowRight') { event.preventDefault(); navigate(1) }
+      }}
     >
-      <div className={`${styles.modal} ${closing ? styles.modalClosing : ''}`}>
-        {/* Close button */}
-        <button
-          ref={closeBtnRef}
-          className={styles.closeBtn}
-          onClick={close}
-          aria-label="Close"
-        >
-          ×
-        </button>
+      <div className={styles.toolbar}>
+        <button onClick={onClose} aria-label="Close project"><span aria-hidden="true">←</span> Back to the work</button>
+        <span>{project.experience} / {String(currentIndex + 1).padStart(2, '0')} of {projects.length}</span>
+        <button onClick={onClose} aria-label="Close case study">Close <span aria-hidden="true">×</span></button>
+      </div>
 
-        {/* Navigation arrows */}
-        <button
-          className={`${styles.arrow} ${styles.arrowLeft}`}
-          onClick={prev}
-          aria-label="Previous project"
-        >
-          ←
-        </button>
-        <button
-          className={`${styles.arrow} ${styles.arrowRight}`}
-          onClick={next}
-          aria-label="Next project"
-        >
-          →
-        </button>
+      <div className={styles.page} key={project.id} data-project={project.slug}>
+        <header className={styles.header}>
+          <div>
+            <h2 id="project-title">{project.title}</h2>
+            <p className={styles.summary}>{project.description}</p>
+            <p className={styles.category}>{project.category}</p>
+          </div>
+          <dl className={styles.facts}>
+            <div><dt>{project.audience ? 'Built for' : 'Collection'}</dt><dd>{project.audience || project.experience}</dd></div>
+            {project.role && <div><dt>My role</dt><dd>{project.role}</dd></div>}
+            <div><dt>Built with</dt><dd>{project.tags.slice(0, 3).join(' / ')}</dd></div>
+          </dl>
+        </header>
 
-        {/* Content */}
-        <div className={styles.body} key={project.id}>
-          {hasMedia && (
-            <div className={styles.mediaArea}>
-              {isVideo(project.image) ? (
-                <video
-                  src={project.image}
-                  className={styles.media}
-                  autoPlay
-                  muted
-                  loop
-                  playsInline
-                  controls
-                />
-              ) : (
-                <img
-                  src={project.image}
-                  alt={project.title}
-                  className={styles.media}
-                />
-              )}
-            </div>
-          )}
+        <figure className={styles.cover} data-orientation={project.orientation}>
+          <div className={styles.mediaArea}>
+            {isVideo(project.image) ? (
+              <video ref={videoRef} src={project.image} poster={project.poster} className={styles.media} autoPlay={enabled} muted loop playsInline controls />
+            ) : (
+              <a href={project.image} target="_blank" rel="noopener noreferrer" aria-label={`Open full-size ${project.title} preview`}>
+                <img src={project.image} alt={`${project.title}: ${project.mediaLabel}`} className={styles.media} />
+              </a>
+            )}
+          </div>
+          <figcaption className={styles.captionBar}>
+            <span>{project.mediaLabel}</span>
+            {!isVideo(project.image) && (
+              <a href={project.image} target="_blank" rel="noopener noreferrer" className={styles.inspectLink}>
+                Open full resolution <Arrow />
+              </a>
+            )}
+          </figcaption>
+        </figure>
+        {project.previewNote && <p className={styles.previewNote}>{project.previewNote}</p>}
 
-          <div className={styles.textContent}>
-            <h2 className={styles.title}>{project.title}</h2>
-
-            <div className={styles.tags}>
-              {project.tags.map((tag) => (
-                <span key={tag} className={styles.tag}>{tag}</span>
-              ))}
-            </div>
-
-            <p className={styles.description}>{displayText}</p>
-
-            {(project.liveUrl || project.repoUrl) && (
-              <div className={styles.links}>
-                {project.liveUrl && (
-                  <a
-                    href={project.liveUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={styles.linkBtn}
-                  >
-                    🌐 Live Demo
-                  </a>
-                )}
-                {project.repoUrl && (
-                  <a
-                    href={project.repoUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={`${styles.linkBtn} ${styles.linkBtnSecondary}`}
-                  >
-                    📂 Source Code
-                  </a>
-                )}
+        <section className={styles.story} aria-label="About this project">
+          <h3>The project.</h3>
+          <div>
+            <p className={styles.overview}>{project.overview || project.description}</p>
+            {project.focus && <div className={styles.focus}><h4>The challenge</h4><p>{project.focus}</p></div>}
+            {project.contribution && <div className={styles.focus}><h4>My contribution</h4><p>{project.contribution}</p></div>}
+            {project.tradeoff && (
+              <div className={styles.tradeoff}>
+                <span className={styles.tradeoffLabel}>Key constraint &amp; trade-off</span>
+                <h4>{project.tradeoff.title}</h4>
+                <p><strong>Constraint:</strong> {project.tradeoff.constraint}</p>
+                <p><strong>Decision:</strong> {project.tradeoff.decision}</p>
               </div>
             )}
           </div>
+        </section>
+
+        {project.features.length > 0 && (
+          <section className={styles.story} aria-label="Key workflows">
+            <h3>What it does.</h3>
+            <ul className={styles.features}>
+              {project.features.map(feature => <li key={feature}>{feature}</li>)}
+            </ul>
+          </section>
+        )}
+
+        {project.gallery.length > 0 && (
+          <section className={styles.gallery} aria-label="More interface previews">
+            <h3>Inside the <em>interface.</em></h3>
+            <div className={styles.galleryGrid}>
+              {project.gallery.map(item => (
+                <figure key={item.src}>
+                  <a href={item.src} target="_blank" rel="noopener noreferrer" aria-label={`Open full-size preview: ${item.caption}`}>
+                    <img src={item.src} alt={item.caption} loading="lazy" />
+                  </a>
+                  <figcaption>{item.caption}</figcaption>
+                </figure>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <ArchitectureDiagram slug={project.slug} />
+
+        {project.engineering?.length > 0 && (
+          <section className={styles.story} aria-label="Engineering highlights">
+            <h3>Beyond the<br />interface.</h3>
+            <dl className={styles.engineering}>
+              {project.engineering.map(item => (
+                <div key={item.title}><dt>{item.title}</dt><dd>{item.description}</dd></div>
+              ))}
+            </dl>
+          </section>
+        )}
+
+        <div className={styles.stack}>
+          <span>Technology</span>
+          <div>{project.tags.map(tag => <span key={tag}>{tag}</span>)}</div>
+          {project.liveUrl && <a href={project.liveUrl} target="_blank" rel="noopener noreferrer">Visit website <Arrow /></a>}
+          {project.repoUrl && <a href={project.repoUrl} target="_blank" rel="noopener noreferrer">Source code <Arrow /></a>}
         </div>
 
-        {/* Project counter */}
-        <div className={styles.counter}>
-          {currentIndex + 1} / {projects.length}
-        </div>
+        <nav className={styles.navigation} aria-label="Browse case studies">
+          <button onClick={() => navigate(-1)}>← Previous project</button>
+          <button onClick={() => navigate(1)}>
+            <span>Next project<br /><strong>{projects[(currentIndex + 1) % projects.length].title}</strong></span>
+            <Arrow />
+          </button>
+        </nav>
       </div>
-    </div>
+    </dialog>,
+    document.body
   )
 }

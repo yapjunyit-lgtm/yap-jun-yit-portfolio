@@ -1,35 +1,24 @@
 :root {
-  /* Background */
-  --bg-primary: #08080F;
-  --bg-surface: #111118;
-  --bg-surface-hover: #16161F;
-
-  /* Borders */
-  --border-subtle: rgba(255, 255, 255, 0.06);
-  --border-active: rgba(255, 255, 255, 0.10);
-
-  /* Accent */
-  --accent: #4DFFFF;
-  --accent-glow: rgba(77, 255, 255, 0.15);
-  --accent-glow-strong: rgba(77, 255, 255, 0.30);
-
-  /* Text */
-  --text-primary: #ECECEC;
-  --text-secondary: #8888A0;
-  --text-muted: #555568;
-
-  /* Warm accent */
-  --success-warm: #4DFFCF;
-
-  /* Spacing */
-  --max-width: 1700px;
-  --nav-height: 64px;
-
-  /* Typography */
-  --font-sans: 'Inter', 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
-
-  /* Transitions */
+  color-scheme: light;
+  --bg-primary: #f5f5f2;
+  --bg-surface: #ececea;
+  --bg-surface-hover: #e5e5e9;
+  --border-subtle: #d8d9db;
+  --border-active: #85868f;
+  --accent: #3d3eb2;
+  --accent-fill: #dedff3;
+  --accent-ink: #282967;
+  --accent-glow: #3d3eb212;
+  --accent-glow-strong: #3d3eb230;
+  --text-primary: #202126;
+  --text-secondary: #62636b;
+  --text-muted: #686972;
+  --success-warm: #3d3eb2;
+  --max-width: 1440px;
+  --nav-height: 86px;
+  --font-sans: 'Manrope', sans-serif;
+  --font-display: 'Manrope', sans-serif;
+  --font-serif: 'Instrument Serif', Georgia, serif;
+  --font-mono: 'IBM Plex Mono', monospace;
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --duration-normal: 600ms;
 }
