@@ -29,7 +29,12 @@ export default function ProjectModal({ project, projects, onClose, onNavigate })
     return () => { document.title = previousTitle }
   }, [project.id, project.title])
 
-  useEffect(() => { if (!enabled) videoRef.current?.pause() }, [enabled])
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+    if (enabled) video.play().catch(() => {})
+    else video.pause()
+  }, [enabled, project.id])
 
   return createPortal(
     <dialog

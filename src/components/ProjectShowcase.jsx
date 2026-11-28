@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { internshipProjects } from '../data/internshipProjects'
 import { showcaseLayout } from '../lib/showcaseLayout'
 import { projectHref } from '../lib/projectRoute'
+import { isVideo } from '../lib/media'
 import { useMotion } from '../hooks/useMotion'
 import Arrow from './Arrow'
 import styles from './ProjectShowcase.module.css'
@@ -12,8 +13,14 @@ const orderedProjects = showcaseLayout
 
 export default function ProjectShowcase() {
   const ref = useRef(null)
+  const videoRef = useRef(null)
   const { enabled } = useMotion()
   const [activeIndex, setActiveIndex] = useState(0)
+
+  const activeProject = orderedProjects[activeIndex] || orderedProjects[0]
+  const nextProject = orderedProjects[(activeIndex + 1) % orderedProjects.length]
+  const prevProject = orderedProjects[(activeIndex - 1 + orderedProjects.length) % orderedProjects.length]
+  const hasVideo = isVideo(activeProject.image)
 
   useEffect(() => {
     const host = ref.current
@@ -54,9 +61,32 @@ export default function ProjectShowcase() {
     }
   }, [enabled])
 
-  const activeProject = orderedProjects[activeIndex] || orderedProjects[0]
-  const nextProject = orderedProjects[(activeIndex + 1) % orderedProjects.length]
-  const prevProject = orderedProjects[(activeIndex - 1 + orderedProjects.length) % orderedProjects.length]
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+    if (!enabled) {
+      video.pause()
+      return
+    }
+    const syncPlay = () => {
+      if (document.hidden) video.pause()
+      else video.play().catch(() => {})
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting && !document.hidden) video.play().catch(() => {})
+        else video.pause()
+      },
+      { threshold: 0.15 }
+    )
+    observer.observe(video)
+    document.addEventListener('visibilitychange', syncPlay)
+    syncPlay()
+    return () => {
+      observer.disconnect()
+      document.removeEventListener('visibilitychange', syncPlay)
+    }
+  }, [enabled, activeProject.slug])
 
   return (
     <div className={styles.wrapper} aria-label={`Interactive preview of ${orderedProjects.length} internship projects`}>
@@ -82,13 +112,28 @@ export default function ProjectShowcase() {
               <span className={styles.chromeAction}>Case study <Arrow /></span>
             </div>
             <div className={styles.screen}>
-              <img
-                key={activeProject.slug}
-                src={activeProject.poster}
-                alt={`${activeProject.title}: ${activeProject.mediaLabel}`}
-                width="960"
-                height="600"
-              />
+              {hasVideo && enabled ? (
+                <video
+                  ref={videoRef}
+                  key={activeProject.slug}
+                  src={activeProject.image}
+                  poster={activeProject.poster}
+                  autoPlay
+                  muted
+                  loop
+                  playsInline
+                  preload="auto"
+                  aria-label={`${activeProject.title}: ${activeProject.mediaLabel}`}
+                />
+              ) : (
+                <img
+                  key={activeProject.slug}
+                  src={activeProject.poster}
+                  alt={`${activeProject.title}: ${activeProject.mediaLabel}`}
+                  width="960"
+                  height="600"
+                />
+              )}
             </div>
             <div className={styles.footer}>
               <div>
